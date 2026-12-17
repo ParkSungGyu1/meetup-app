@@ -1,0 +1,2 @@
+git config --local user.name "ParkSungGyu1"
+git config --local user.email "stven0507@naver.com"
