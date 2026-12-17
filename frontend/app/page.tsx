@@ -65,9 +65,20 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [query, setQuery] = useState("");
+  // 관심 표시한 모임 ID. 메모리에만 두므로 새로고침하면 비워진다.
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const detailRef = useRef<HTMLElement>(null);
 
   const visibleMeetups = filterMeetups(selectedCategory, query);
+
+  // 화면에 보이지 않는 모임까지 포함하도록 원본 목록 기준으로 센다.
+  const favoriteCount = meetups.filter((meetup) =>
+    favoriteIds.has(meetup.id),
+  ).length;
+
+  const isFilterDefault = selectedCategory === ALL_CATEGORY && query === "";
 
   // 화면에 보이는 모임 안에서만 상세 대상을 찾는다.
   const selectedMeetup = visibleMeetups.find(
@@ -88,6 +99,22 @@ export default function Home() {
     ) {
       setSelectedId(null);
     }
+  };
+
+  // 분류와 검색어만 처음 상태로 되돌린다. 관심과 열린 상세는 그대로 둔다.
+  const resetFilters = () => applyFilters(ALL_CATEGORY, "");
+
+  // 관심을 추가하거나 해제한다. 선택(상세)은 건드리지 않는다.
+  const toggleFavorite = (id: string) => {
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -141,15 +168,31 @@ export default function Home() {
               autoComplete="off"
             />
           </div>
-          <p className="result-summary" aria-live="polite">
-            {selectedCategory} · {visibleMeetups.length}개
-          </p>
+          <div className="filter-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={resetFilters}
+              disabled={isFilterDefault}
+            >
+              조건 초기화
+            </button>
+          </div>
+          <div className="summary-row">
+            <p className="result-summary" aria-live="polite">
+              {selectedCategory} · {visibleMeetups.length}개
+            </p>
+            <p className="favorite-summary" aria-live="polite">
+              관심 모임 {favoriteCount}개
+            </p>
+          </div>
           {visibleMeetups.length === 0 ? (
             <p className="empty">검색 결과가 없습니다.</p>
           ) : (
             <ul className="card-list">
               {visibleMeetups.map((meetup) => {
                 const isSelected = meetup.id === selectedId;
+                const isFavorite = favoriteIds.has(meetup.id);
                 return (
                   <li
                     key={meetup.id}
@@ -161,14 +204,25 @@ export default function Home() {
                     {isSelected && (
                       <p className="card-selected-label">선택되었습니다</p>
                     )}
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      onClick={() => setSelectedId(meetup.id)}
-                      aria-pressed={isSelected}
-                    >
-                      {isSelected ? "선택됨" : "상세 보기"}
-                    </button>
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        onClick={() => setSelectedId(meetup.id)}
+                        aria-pressed={isSelected}
+                      >
+                        {isSelected ? "선택됨" : "상세 보기"}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-favorite"
+                        onClick={() => toggleFavorite(meetup.id)}
+                        aria-pressed={isFavorite}
+                        aria-label={`${meetup.title} 관심 ${isFavorite ? "해제" : "추가"}`}
+                      >
+                        {isFavorite ? "★ 관심 해제" : "☆ 관심"}
+                      </button>
+                    </div>
                   </li>
                 );
               })}
